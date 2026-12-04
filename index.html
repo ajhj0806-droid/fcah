@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
-<title>FCAH — Controle Financeiro (v2026-10-28a)</title>
+<title>FCAH — Controle Financeiro (v2026-12-04a)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -363,7 +363,7 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
     <button type="button" class="nav-topico"><span>Cadastros</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
     <a data-v="cad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M16.5 11a3 3 0 0 0 0-6M21.5 20.5c0-2.8-1.7-5.2-4.2-6.2"/></svg><span>Cadastros e usuários</span></a>
   </div>
-  <div class="nav-foot" id="navFoot">v2026-10-28a · base FCAH</div>
+  <div class="nav-foot" id="navFoot">v2026-12-04a · base FCAH</div>
 </nav>
 <main class="content">
 
@@ -1369,14 +1369,37 @@ async function loadGestao(){
   G.regras=await sbFetchAll('fcah_conta_regra', emp);
   await loadLanc();
 }
-async function loadLanc(){ if(!SB)return; // pagina de 1000 em 1000 (o Supabase limita cada consulta a 1000 linhas)
-  const emp=authEmp();
+async function buscarLanc(emp){ // pagina de 1000 em 1000 (o Supabase limita cada consulta a 1000 linhas)
   let all=[], from=0; const page=1000;
   while(true){ let q=SB.from('fcah_lancamento_tx').select('*'); if(emp!=null) q=q.eq('empresa_id',emp);
     const {data,error}=await q.order('data_pagamento',{ascending:false}).order('id',{ascending:false}).range(from,from+page-1);
-    if(error){ toast('Erro ao carregar lançamentos: '+error.message); break; }
+    if(error) return {rows:all,error};
     all=all.concat(data||[]); if(!data||data.length<page)break; from+=page; if(from>=100000)break; }
-  G.lanc=all; }
+  return {rows:all,error:null}; }
+async function loadLanc(){ if(!SB)return;
+  const {rows,error}=await buscarLanc(authEmp());
+  if(error) toast('Erro ao carregar lançamentos: '+error.message);
+  G.lanc=rows; LANC_VER++; }
+/* Depois de gravar/excluir, altera só as linhas afetadas em memória (sem baixar tudo de novo) e redesenha na hora.
+   Segundos depois a lista completa é conferida em segundo plano, para trazer o que outros usuários mudaram. */
+let LANC_VER=0, LANC_SYNC_T=null; const LANC_SYNC_MS=15000;
+function lancLocal(rows,idsRemovidos){
+  const fora=new Set([...(idsRemovidos||[]),...(rows||[]).map(l=>l.id)]);
+  const d=l=>l.data_pagamento==null?'9999-99-99':String(l.data_pagamento); // mesma ordem do banco: data desc (sem data primeiro), id desc
+  G.lanc=G.lanc.filter(l=>!fora.has(l.id)).concat(rows||[]).sort((a,b)=>d(a)<d(b)?1:d(a)>d(b)?-1:b.id-a.id);
+  LANC_VER++; agendarSyncLanc(); renderLanc(); renderCaixaGer(); }
+function agendarSyncLanc(){ clearTimeout(LANC_SYNC_T); LANC_SYNC_T=setTimeout(sincronizarLanc,LANC_SYNC_MS); }
+async function sincronizarLanc(){ if(!SB)return;
+  if($('#modal').classList.contains('show')) return agendarSyncLanc(); // não mexe na lista com uma janela aberta
+  const emp=authEmp(), ver=LANC_VER; let res; try{ res=await buscarLanc(emp); }catch(_){ return; }
+  if(res.error||authEmp()!==emp||(!res.rows.length&&G.lanc.length)) return; // falha, troca de empresa ou sessão encerrada: mantém o que está na tela
+  if(ver!==LANC_VER||$('#modal').classList.contains('show')) return agendarSyncLanc(); // houve nova alteração durante a busca
+  if(JSON.stringify(res.rows)===JSON.stringify(G.lanc)) return;
+  G.lanc=res.rows; LANC_VER++; renderLanc(); renderCaixaGer(); }
+/* nada voltou do banco: registro já removido por outra pessoa ou sem permissão — recarrega para mostrar a situação real */
+async function lancNadaMudou(acao){ await loadLanc(); renderLanc(); renderCaixaGer(); toast('Nada foi '+acao+': o lançamento não existe mais ou você não tem permissão'); }
+/* ids realmente afetados (o banco devolve no máximo 1000 linhas por resposta) */
+const idsAfetados=(ids,data)=>ids.length>1000?ids:(data||[]).map(x=>x.id);
 
 /* ---- modal ---- */
 function openModal(title,body,onSave){$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;MODAL_SAVE=onSave;const sv=$('#modalSave');if(sv)sv.style.display=onSave?'':'none';const mw=document.querySelector('#modal .modal');if(mw){mw.classList.remove('wide');mw.style.maxWidth='';}$('#modal').classList.add('show');}
@@ -1463,8 +1486,9 @@ function renderLancBulk(rows){ const box=$('#lancBulk'); if(!box)return; const n
 async function excluirSelecionados(){ const ids=[...LANC_SEL]; if(!ids.length)return;
   if(!confirm('Excluir os '+ids.length+' lançamento(s) selecionado(s)? Esta ação não pode ser desfeita.'))return;
   const _e=authEmp(); let q=SB.from('fcah_lancamento_tx').delete().in('id',ids); if(_e!=null)q=q.eq('empresa_id',_e);
-  const {error}=await q; if(error){toast('Erro: '+error.message);return;}
-  LANC_SEL.clear(); await loadLanc(); renderLanc(); renderCaixaGer(); toast(ids.length+' excluído(s) ✓');
+  const {data,error}=await q.select('id'); if(error){toast('Erro: '+error.message);return;}
+  const ok=idsAfetados(ids,data); LANC_SEL.clear(); if(!ok.length)return lancNadaMudou('excluído');
+  lancLocal([],ok); toast(ok.length+' excluído(s) ✓');
 }
 function trocarContaSelecionados(){ const ids=[...LANC_SEL]; if(!ids.length)return;
   openModal('🔀 Trocar conta de '+ids.length+' lançamento(s)', `<div class="form-grid">
@@ -1472,8 +1496,9 @@ function trocarContaSelecionados(){ const ids=[...LANC_SEL]; if(!ids.length)retu
     <div class="hint full">Todos os ${ids.length} lançamentos selecionados passam para esta conta (o grupo é ajustado junto; o valor e o sinal são mantidos).</div>
   </div>`, async()=>{ const cid=+$('#bkConta').value||null; const conta=G.contas.find(c=>c.id===cid); if(!conta){toast('Escolha uma conta');return false;}
     const _e=authEmp(); let q=SB.from('fcah_lancamento_tx').update({conta_id:cid,grupo_id:conta.grupo_id}).in('id',ids); if(_e!=null)q=q.eq('empresa_id',_e);
-    const {error}=await q; if(error){toast('Erro: '+error.message);return false;}
-    LANC_SEL.clear(); await loadGestao(); await loadLanc(); renderLanc(); renderCaixaGer(); toast(ids.length+' lançamento(s) atualizado(s) ✓'); return true; });
+    const {data,error}=await q.select('id'); if(error){toast('Erro: '+error.message);return false;}
+    const ok=new Set(idsAfetados(ids,data)); LANC_SEL.clear(); if(!ok.size){ await lancNadaMudou('alterado'); return false; }
+    lancLocal(G.lanc.filter(l=>ok.has(l.id)).map(l=>({...l,conta_id:cid,grupo_id:conta.grupo_id}))); toast(ok.size+' lançamento(s) atualizado(s) ✓'); return true; });
 }
 function formLanc(l,isDup){
   l=l||{}; const isEdit=!!l.id && !isDup;
@@ -1512,14 +1537,17 @@ async function salvarLanc(l){
   const valor=Math.abs(v);
   const data_compra=$('#fDataC').value||null, data_pagamento=$('#fDataP').value||null, descricao=$('#fDesc').value.trim();
   if(!valor||!conta_id){toast('Informe pelo menos o valor e a conta');return false;}
-  let learnedMsg='';
+  let learnedMsg='', salvos=[];
   if(l&&l.id){
-    const {error}=await SB.from('fcah_lancamento_tx').update({tipo,valor,grupo_id,conta_id,meio_id,data_compra,data_pagamento,descricao}).eq('id',l.id);
+    const {data,error}=await SB.from('fcah_lancamento_tx').update({tipo,valor,grupo_id,conta_id,meio_id,data_compra,data_pagamento,descricao}).eq('id',l.id).select();
     if(error){toast('Erro: '+error.message);return false;}
+    if(!data||!data.length){ await lancNadaMudou('alterado'); return false; }
+    salvos=data;
     // item 4: ao TROCAR a conta de um lançamento, aprende uma regra (palavra distintiva → nova conta)
     if(l.conta_id && conta_id && l.conta_id!==conta_id && descricao){
       const kw=chooseLearnKeyword(descricao, conta_id, [], null);
-      if(kw){ const {error:re}=await SB.from('fcah_conta_regra').insert(withEmp({palavra:kw.toLowerCase(),conta_id}));
+      if(kw){ const {data:rg,error:re}=await SB.from('fcah_conta_regra').insert(withEmp({palavra:kw.toLowerCase(),conta_id})).select();
+        if(!re) G.regras=G.regras.concat(rg||[]);
         if(!re) learnedMsg=' · regra aprendida: “'+kw.toLowerCase()+'” → '+(conta?conta.nome:''); }
     }
   }else{
@@ -1527,12 +1555,13 @@ async function salvarLanc(l){
     const base=data_pagamento?new Date(data_pagamento+'T00:00:00'):new Date(); const cnt=modo==='unico'?1:N; const rows=[];
     for(let i=0;i<cnt;i++){ const d=new Date(base); d.setMonth(d.getMonth()+i); const dp=d.toISOString().slice(0,10);
       rows.push({tipo,valor: modo==='parcelado'?valor/N:valor,grupo_id,conta_id,meio_id,data_compra:i===0?data_compra:null,data_pagamento:dp,descricao,parcela_num:i+1,parcela_total:cnt,lote,origem:modo==='unico'?'manual':modo}); }
-    const {error}=await SB.from('fcah_lancamento_tx').insert(withEmp(rows));
+    const {data,error}=await SB.from('fcah_lancamento_tx').insert(withEmp(rows)).select();
     if(error){toast('Erro: '+error.message);return false;}
+    salvos=data||[];
   }
-  await loadGestao();await loadLanc();fillGestaoSelects();renderLanc();renderCaixaGer();toast('Lançamento salvo ✓'+learnedMsg);return true;
+  lancLocal(salvos);fillGestaoSelects();toast('Lançamento salvo ✓'+learnedMsg);return true;
 }
-async function excluirLanc(id){ if(!confirm('Excluir este lançamento?'))return; const {error}=await SB.from('fcah_lancamento_tx').delete().eq('id',id); if(error){toast('Erro: '+error.message);return;} await loadLanc();renderLanc();renderCaixaGer();toast('Excluído'); }
+async function excluirLanc(id){ if(!confirm('Excluir este lançamento?'))return; const {data,error}=await SB.from('fcah_lancamento_tx').delete().eq('id',id).select('id'); if(error){toast('Erro: '+error.message);return;} if(!data||!data.length)return lancNadaMudou('excluído'); lancLocal([],[id]);toast('Excluído'); }
 function excluirFuturos(){
   const body=`<div class="form-grid">
     <div class="fld"><label>Excluir a partir da data (pagamento)</label><input type="date" id="efData" value="${hoje()}"></div>
@@ -1551,9 +1580,10 @@ async function efConfirm(){
   const rows=G.lanc.filter(l=>l.conta_id===cid && String(l.data_pagamento||'')>=d);
   if(!rows.length){toast('Nenhum lançamento nesse período/conta');return false;}
   if(!confirm(`Excluir ${rows.length} lançamento(s) de "${ctaNome(cid)}" a partir de ${fmtData(d)}?`))return false;
-  const {error}=await SB.from('fcah_lancamento_tx').delete().in('id',rows.map(l=>l.id));
+  const ids=rows.map(l=>l.id); const {data,error}=await SB.from('fcah_lancamento_tx').delete().in('id',ids).select('id');
   if(error){toast('Erro: '+error.message);return false;}
-  await loadLanc();renderLanc();renderCaixaGer();toast(`${rows.length} excluído(s)`);return true;
+  const ok=idsAfetados(ids,data); if(!ok.length){ await lancNadaMudou('excluído'); return false; }
+  lancLocal([],ok);toast(`${ok.length} excluído(s)`);return true;
 }
 function excluirImportacao(){
   const fontes=[...new Set(G.lanc.map(l=>l.fonte).filter(Boolean))].sort();
@@ -2395,8 +2425,9 @@ function renderDrillBulk(){ const box=$('#drillBulk'); if(!box)return; const n=D
 async function excluirSelDrill(){ const ids=[...DRILL_SEL]; if(!ids.length)return;
   if(!confirm('Excluir os '+ids.length+' lançamento(s) selecionado(s)? Esta ação não pode ser desfeita.'))return;
   const _e=authEmp(); let q=SB.from('fcah_lancamento_tx').delete().in('id',ids); if(_e!=null)q=q.eq('empresa_id',_e);
-  const {error}=await q; if(error){toast('Erro: '+error.message);return;}
-  DRILL_SEL.clear(); await loadLanc(); renderLanc(); renderCaixaGer(); reabrirDrill(); toast(ids.length+' excluído(s) ✓');
+  const {data,error}=await q.select('id'); if(error){toast('Erro: '+error.message);return;}
+  const ok=idsAfetados(ids,data); DRILL_SEL.clear(); if(!ok.length){ await lancNadaMudou('excluído'); return reabrirDrill(); }
+  lancLocal([],ok); reabrirDrill(); toast(ok.length+' excluído(s) ✓');
 }
 function trocarContaSelDrill(){ const ids=[...DRILL_SEL]; if(!ids.length)return;
   openModal('🔀 Trocar conta de '+ids.length+' lançamento(s)', `<div class="form-grid">
@@ -2404,8 +2435,9 @@ function trocarContaSelDrill(){ const ids=[...DRILL_SEL]; if(!ids.length)return;
     <div class="hint full">Os ${ids.length} lançamentos selecionados passam para esta conta (grupo ajustado junto; valor e sinal mantidos).</div>
   </div>`, async()=>{ const cid=+$('#bkConta2').value||null; const conta=G.contas.find(c=>c.id===cid); if(!conta){toast('Escolha uma conta');return false;}
     const _e=authEmp(); let q=SB.from('fcah_lancamento_tx').update({conta_id:cid,grupo_id:conta.grupo_id}).in('id',ids); if(_e!=null)q=q.eq('empresa_id',_e);
-    const {error}=await q; if(error){toast('Erro: '+error.message);return false;}
-    DRILL_SEL.clear(); await loadGestao(); await loadLanc(); renderLanc(); renderCaixaGer(); toast(ids.length+' lançamento(s) atualizado(s) ✓'); setTimeout(reabrirDrill,0); return true; });
+    const {data,error}=await q.select('id'); if(error){toast('Erro: '+error.message);return false;}
+    const ok=new Set(idsAfetados(ids,data)); DRILL_SEL.clear(); if(!ok.size){ await lancNadaMudou('alterado'); return false; }
+    lancLocal(G.lanc.filter(l=>ok.has(l.id)).map(l=>({...l,conta_id:cid,grupo_id:conta.grupo_id}))); toast(ok.size+' lançamento(s) atualizado(s) ✓'); setTimeout(reabrirDrill,0); return true; });
 }
 function reabrirDrill(){ if(DRILL) abrirDrill(DRILL.scope,DRILL.id,DRILL.mes); }
 function drillTblClick(e){ const b=e.target.closest('button[data-dact]'); if(!b)return; const id=+b.dataset.id,l=G.lanc.find(x=>x.id===id); if(!l)return;
@@ -2415,15 +2447,15 @@ function drillTblClick(e){ const b=e.target.closest('button[data-dact]'); if(!b)
   else if(act==='rep')replicarLanc(l);
   else if(act==='del')excluirLancDrill(id);
 }
-async function excluirLancDrill(id){ if(!confirm('Excluir este lançamento?'))return; const {error}=await SB.from('fcah_lancamento_tx').delete().eq('id',id); if(error){toast('Erro: '+error.message);return;} await loadLanc();renderLanc();renderCaixaGer();reabrirDrill();toast('Excluído'); }
+async function excluirLancDrill(id){ if(!confirm('Excluir este lançamento?'))return; const {data,error}=await SB.from('fcah_lancamento_tx').delete().eq('id',id).select('id'); if(error){toast('Erro: '+error.message);return;} if(!data||!data.length){ await lancNadaMudou('excluído'); return reabrirDrill(); } lancLocal([],[id]);reabrirDrill();toast('Excluído'); }
 async function replicarLanc(l){
   const n=parseInt(prompt('Replicar este lançamento para quantos MESES seguintes? (mesmo valor)','3'),10);
   if(!n||n<1)return;
   const base=new Date((l.data_pagamento||hoje())+'T00:00:00'); const lote=l.lote||uuid(); const rows=[];
   for(let i=1;i<=n;i++){ const d=new Date(base); d.setMonth(d.getMonth()+i);
     rows.push({tipo:l.tipo,valor:l.valor,grupo_id:l.grupo_id,conta_id:l.conta_id,meio_id:l.meio_id,data_compra:null,data_pagamento:d.toISOString().slice(0,10),descricao:l.descricao,parcela_num:1,parcela_total:1,lote,origem:'replicado'}); }
-  const {error}=await SB.from('fcah_lancamento_tx').insert(withEmp(rows)); if(error){toast('Erro: '+error.message);return;}
-  await loadLanc();renderLanc();renderCaixaGer();reabrirDrill();toast(n+' réplica(s) criada(s) ✓');
+  const {data,error}=await SB.from('fcah_lancamento_tx').insert(withEmp(rows)).select(); if(error){toast('Erro: '+error.message);return;}
+  lancLocal(data||[]);fillGestaoSelects();reabrirDrill();toast(n+' réplica(s) criada(s) ✓');
 }
 
 /* ---- CADASTROS (CRUD) ---- */
