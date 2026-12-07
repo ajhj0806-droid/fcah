@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
-<title>FCAH — Controle Financeiro (v2026-12-04a)</title>
+<title>FCAH — Controle Financeiro (v2026-12-07a)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -207,7 +207,7 @@ body.perm-no-fluxo #drillNovo, body.perm-no-fluxo [data-dact], body.perm-no-flux
 body.perm-no-del-fluxo [data-dact="del"], body.perm-no-del-fluxo #drillBulkDel,
 body.perm-no-rel-fluxo #cgExport,
 body.perm-no-simlan #slGerar, body.perm-no-simlan #v-simlan .acts, body.perm-no-simlan [data-simact],
-body.perm-no-cad #btnNovoCad, body.perm-no-cad #btnRegrasView, body.perm-no-cad #btnRegrasClean, body.perm-no-cad #v-cad .acts,
+body.perm-no-cad #btnNovoCad, body.perm-no-cad #btnImportCad, body.perm-no-cad #btnRegrasView, body.perm-no-cad #btnRegrasClean, body.perm-no-cad #v-cad .acts,
 body.perm-no-del-cad #v-cad [data-act="del"]{ display:none !important; }
 /* Análise de Impactos */
 .imp-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
@@ -363,7 +363,7 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
     <button type="button" class="nav-topico"><span>Cadastros</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
     <a data-v="cad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M16.5 11a3 3 0 0 0 0-6M21.5 20.5c0-2.8-1.7-5.2-4.2-6.2"/></svg><span>Cadastros e usuários</span></a>
   </div>
-  <div class="nav-foot" id="navFoot">v2026-12-04a · base FCAH</div>
+  <div class="nav-foot" id="navFoot">v2026-12-07a · base FCAH</div>
 </nav>
 <main class="content">
 
@@ -484,7 +484,8 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
     <button data-s="empresas" data-sa="1" hidden>Empresas</button>
   </div>
   <div class="panel">
-    <div class="toolbar"><h3 id="cadTitle" style="margin:0">Grupos de contas</h3><div class="grow"></div><button class="btn ghost" id="btnRegrasView" style="display:none">👁 Ver por conta</button><button class="btn ghost" id="btnRegrasClean" style="display:none">🧹 Resolver conflitos/duplicatas</button><button class="btn ghost" id="btnPermTela" style="display:none" title="Definir o que cada usuário pode ver, gravar e excluir nos dois sistemas">🔐 Permissões por tela</button><button class="btn" id="btnNovoCad">＋ Novo</button></div>
+    <div class="toolbar"><h3 id="cadTitle" style="margin:0">Grupos de contas</h3><div class="grow"></div><button class="btn ghost" id="btnRegrasView" style="display:none">👁 Ver por conta</button><button class="btn ghost" id="btnRegrasClean" style="display:none">🧹 Resolver conflitos/duplicatas</button><button class="btn ghost" id="btnPermTela" style="display:none" title="Definir o que cada usuário pode ver, gravar e excluir nos dois sistemas">🔐 Permissões por tela</button><button class="btn sec" id="btnImportCad" style="display:none" title="Importar de planilha (XLSX/CSV)">⭱ Importar</button><button class="btn" id="btnNovoCad">＋ Novo</button></div>
+    <input type="file" id="fileImpCad" accept=".csv,.xlsx,.xls" style="display:none">
     <div id="cadFiltros" hidden style="margin-bottom:10px"></div>
     <div class="tblwrap"><table id="cadTbl"></table></div>
   </div>
@@ -1648,7 +1649,7 @@ function parseCSV(txt){
 }
 function normDate(v){ if(v==null||v==='')return null;
   if(v instanceof Date)return v.toISOString().slice(0,10);
-  if(typeof v==='number'){const d=new Date(Math.round((v-25569)*86400*1000));return isNaN(d)?null:d.toISOString().slice(0,10);}
+  if(typeof v==='number'){ if(v<32874||v>73051)return null; const d=new Date(Math.round((v-25569)*86400*1000));return isNaN(d)?null:d.toISOString().slice(0,10);}
   const s=String(v).trim();
   let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m)return `${m[1]}-${m[2]}-${m[3]}`;
   m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m){let y=m[3];if(y.length===2)y='20'+y;return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;}
@@ -1680,7 +1681,8 @@ function detectCols(matrix){
   const score=(fn)=>{const s=new Array(nC).fill(0),t=new Array(nC).fill(0); dataRows.forEach(r=>{for(let c=0;c<nC;c++){const v=r[c]; if(v!=null&&String(v).trim()!==''){t[c]++; if(fn(v))s[c]++;}}}); return s.map((v,c)=>t[c]?v/t[c]:0);};
   const dsc=score(isDateCell), nsc=score(looksNum);
   const hint=(c,re)=>header[c]&&re.test(header[c]);
-  let dateIdx=-1,best=0.4; dsc.forEach((v,c)=>{ if(v>best||(v>=0.4&&hint(c,IMPKEYS.data)&&v>=best)){best=v;dateIdx=c;} });
+  const ehValor=c=>!hint(c,IMPKEYS.data)&&(hint(c,IMPKEYS.valor)||hint(c,IMPKEYS.saldo)||hint(c,IMPKEYS.cred)||hint(c,IMPKEYS.deb));
+  let dateIdx=-1,best=0.4; dsc.forEach((v,c)=>{ if(ehValor(c))return; if(v>best||(v>=0.4&&hint(c,IMPKEYS.data)&&v>=best)){best=v;dateIdx=c;} });
   // colunas numéricas candidatas (exclui saldo)
   const numCols=[]; nsc.forEach((v,c)=>{ if(c!==dateIdx && v>=0.5 && !hint(c,IMPKEYS.saldo)) numCols.push(c); });
   let credIdx=-1,debIdx=-1,valorIdx=-1;
@@ -2466,6 +2468,7 @@ function renderCad(){
   const bn=$('#btnNovoCad'); if(bn){ if(CAD_SUB==='usuarios'){ bn.style.display=PERM.usuarios?'':'none'; bn.textContent='＋ Novo usuário'; } else { bn.style.display=''; bn.textContent='＋ Novo'; } }
   const bp=$('#btnPermTela'); if(bp) bp.style.display=(CAD_SUB==='usuarios'&&PERM.usuarios)?'':'none';
   const bc=$('#btnRegrasClean'); if(bc) bc.style.display=(CAD_SUB==='regras')?'':'none';
+  const bi=$('#btnImportCad'); if(bi) bi.style.display=CAD_IMP[CAD_SUB]?'':'none';
   const bv=$('#btnRegrasView'); if(bv){ bv.style.display=(CAD_SUB==='regras')?'':'none'; bv.textContent=REGRAS_VIEW==='palavra'?'👁 Ver por conta':'👁 Ver por palavra'; }
   if(!SB){semDB('#cadTbl');return;}
   const cadF=$('#cadFiltros'); if(cadF) cadF.hidden=(CAD_SUB!=='contas');
@@ -2574,6 +2577,105 @@ async function salvarCad(it){
   if(error){toast('Erro: '+error.message);return false;}
   await loadGestao();fillGestaoSelects();renderCad();renderLanc();renderCaixaGer();toast('Salvo ✓');return true;
 }
+/* ---- IMPORTAR CADASTROS (grupos, contas, meios) de planilha XLSX/CSV ----
+   Reconhece as colunas pelo nome do cabeçalho, compara pelo NOME (sem acento/maiúsculas) com o que já existe e mostra
+   uma prévia antes de gravar: novo / atualizar / igual / erro. Na importação de contas, grupos que não existem são criados. */
+const CAD_IMP={
+  grupos:{rot:'grupos',arq:'modelo_grupos.xlsx',cab:['Nome','Natureza','Área','Ordem','Ativo'],ex:[['Receitas de vendas','Receita','Comercial',1,'Sim'],['Despesas administrativas','Despesa','Administrativo',2,'Sim']],
+    col:{nome:['nome','grupo','grupodecontas','descricao'],natureza:['natureza','tipo','receitadespesa'],area:['area','areadescricao','observacao'],ordem:['ordem','sequencia','ord'],ativo:['ativo','status']}},
+  contas:{rot:'contas',arq:'modelo_contas.xlsx',cab:['Nome','Grupo','Natureza do grupo','Ordem','Oculta','Fora do fluxo','Ativo'],ex:[['Venda de produtos','Receitas de vendas','Receita',1,'Não','Não','Sim'],['Aluguel','Despesas administrativas','Despesa',2,'Não','Não','Sim'],['Aplicação financeira','Investimentos','Despesa',3,'Não','Sim','Sim']],
+    col:{nome:['nome','conta','nomedaconta','descricao'],grupo:['grupo','grupodecontas','categoria'],natureza:['naturezadogrupo','natureza','tipo'],ordem:['ordem','sequencia','ord'],oculta:['oculta','oculto'],fora_fluxo:['foradofluxo','naocalcularnofluxo','naocalcular','forafluxo'],ativo:['ativo','status']}},
+  meios:{rot:'meios de pagamento',arq:'modelo_meios_pagamento.xlsx',cab:['Nome','Tipo','Bandeira','Dia de fechamento','Dia de pagamento'],ex:[['Pix Itaú','Pix','','',''],['Cartão Visa Empresa','Cartão de Crédito','Visa',25,5]],
+    col:{nome:['nome','meio','meiodepagamento','descricao'],tipo:['tipo'],bandeira:['bandeira'],dia_fechamento:['diadefechamento','fechamento','diafechamento'],dia_pagamento:['diadepagamento','pagamento','vencimento','diapagamento','diadevencimento']}}};
+let IMPCAD=null;
+function abrirImportCad(){ const d=CAD_IMP[CAD_SUB]; if(!d)return;
+  openModal('Importar '+d.rot,`<div class="small" style="line-height:1.6">Escolha uma planilha <b>XLSX</b> ou <b>CSV</b> com uma linha por cadastro. A primeira linha deve ter os títulos das colunas:</div>
+    <div style="margin:10px 0;display:flex;flex-wrap:wrap;gap:6px">${d.cab.map((c,i)=>`<span class="tag ${i?'':'real'}">${esc(c)}${i?'':' *'}</span>`).join('')}</div>
+    <div class="hint">Só o <b>Nome</b> é obrigatório. Os nomes são comparados sem acento e sem diferença de maiúsculas: se já existir, a linha atualiza o cadastro (você decide na prévia).${CAD_SUB==='contas'?' Grupos que ainda não existem são criados com a natureza da coluna "Natureza do grupo" (sem ela, Despesa).':''}</div>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn sec" id="icModelo" type="button">📄 Baixar modelo</button><button class="btn" id="icArquivo" type="button">📂 Escolher arquivo…</button></div>`,null);
+  $('#modalCancel').textContent='Fechar';
+  $('#icModelo').onclick=()=>{ const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([d.cab,...d.ex]),d.rot.slice(0,31)); XLSX.writeFile(wb,d.arq); };
+  $('#icArquivo').onclick=()=>$('#fileImpCad').click(); }
+async function lerImportCad(e){ const file=e.target.files[0]; if(!file)return; e.target.value=''; const d=CAD_IMP[CAD_SUB]; if(!d)return;
+  let m=[]; try{ if(/\.csv$/i.test(file.name)) m=csvToMatrix(await file.text());
+    else { const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}); m=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true}); } }
+  catch(err){ toast('Erro ao ler o arquivo: '+err.message); return; }
+  m=m.filter(l=>l.some(c=>String(c).trim()!=='')); if(m.length<2){ toast('A planilha não tem linhas abaixo do cabeçalho'); return; }
+  // associa cada campo à coluna: primeiro título idêntico, depois título que contém o sinônimo
+  const cab=m[0].map(norm), idx={}, usada=new Set();
+  for(const passo of [0,1]) Object.entries(d.col).forEach(([k,sin])=>{ if(idx[k]!=null)return;
+    const i=cab.findIndex((h,j)=>!usada.has(j)&&h&&sin.some(x=>passo?h.includes(x):h===x)); if(i>=0){ idx[k]=i; usada.add(i); } });
+  if(idx.nome==null){ toast('Não encontrei a coluna "Nome" na primeira linha da planilha'); return; }
+  IMPCAD={tipo:CAD_SUB,arquivo:file.name,idx,linhas:m.slice(1),atualizar:true}; previaImportCad(); }
+const icBool=v=>{ const t=norm(v); if(!t)return null; if(['sim','s','true','1','x','yes','verdadeiro','ativo'].includes(t))return true; if(['nao','n','false','0','no','falso','inativo'].includes(t))return false; return undefined; };
+const icNat=v=>{ const t=norm(v); if(!t)return null; if(/^(r|receita|entrada|credito|c)/.test(t))return 'Receita'; if(/^(d|despesa|saida|debito|custo)/.test(t))return 'Despesa'; return undefined; };
+const icTipoMeio=v=>{ const t=norm(v); if(!t)return null; if(t.includes('credito'))return 'Cartão de Crédito'; if(t.includes('debito'))return 'Débito'; if(t.includes('pix'))return 'Pix'; if(t.includes('dinheiro')||t.includes('especie'))return 'Dinheiro'; if(t.includes('boleto'))return 'Boleto'; if(t.includes('transf')||t.includes('ted')||t.includes('doc'))return 'Transferência'; return 'Outro'; };
+const icDia=v=>{ if(String(v).trim()==='')return null; const n=+String(v).trim(); return Number.isInteger(n)&&n>=1&&n<=31?n:undefined; };
+const icOrdem=v=>{ if(String(v).trim()==='')return null; const n=parseNum(v); return Number.isFinite(n)?Math.round(n):undefined; };
+/* lê cada linha → {sit:'novo'|'atualizar'|'igual'|'erro', nome, dados (só os campos preenchidos), id, msgs} */
+function analisarImportCad(){ const {tipo,idx,linhas}=IMPCAD, cel=(l,k)=>idx[k]!=null?l[idx[k]]:'';
+  const exist=G[CAD_DEF[tipo].cache]||[], porNome=new Map(exist.map(x=>[norm(x.nome),x])), vistos=new Map(), gruposNovos=new Map();
+  const out=linhas.map((l,i)=>{ const nome=String(cel(l,'nome')||'').trim(), msgs=[], dados={};
+    if(!nome) return {sit:'erro',linha:i+2,nome:'',msgs:['sem nome']};
+    const ler=(k,fn,campo,rot)=>{ if(idx[k]==null)return; const v=fn(cel(l,k)); if(v===undefined)msgs.push(rot+' inválido(a): "'+cel(l,k)+'"'); else if(v!==null)dados[campo||k]=v; };
+    if(tipo==='grupos'){ ler('natureza',icNat,'natureza','natureza'); ler('ordem',icOrdem,'ordem','ordem'); ler('ativo',icBool,'ativo','ativo');
+      if(idx.area!=null&&String(cel(l,'area')).trim())dados.area=String(cel(l,'area')).trim(); }
+    if(tipo==='contas'){ ler('ordem',icOrdem,'ordem','ordem'); ler('oculta',icBool,'oculta','oculta'); ler('fora_fluxo',icBool,'fora_fluxo','fora do fluxo'); ler('ativo',icBool,'ativo','ativo');
+      const gn=String(cel(l,'grupo')||'').trim();
+      if(gn){ const g=G.grupos.find(x=>norm(x.nome)===norm(gn)); if(g)dados.grupo_id=g.id;
+        else { const nat=icNat(cel(l,'natureza')); if(!gruposNovos.has(norm(gn)))gruposNovos.set(norm(gn),{nome:gn,natureza:nat||'Despesa'}); dados.grupo_novo=norm(gn); } } }
+    if(tipo==='meios'){ ler('tipo',icTipoMeio,'tipo','tipo'); ler('dia_fechamento',icDia,'dia_fechamento','dia de fechamento'); ler('dia_pagamento',icDia,'dia_pagamento','dia de pagamento');
+      if(idx.bandeira!=null&&String(cel(l,'bandeira')).trim())dados.bandeira=String(cel(l,'bandeira')).trim(); }
+    if(msgs.length) return {sit:'erro',linha:i+2,nome,msgs};
+    if(vistos.has(norm(nome))) return {sit:'erro',linha:i+2,nome,msgs:['repetido na planilha (linha '+vistos.get(norm(nome))+')']};
+    vistos.set(norm(nome),i+2);
+    const ja=porNome.get(norm(nome));
+    if(!ja) return {sit:'novo',linha:i+2,nome,dados,msgs};
+    const muda=Object.keys(dados).filter(k=>k==='grupo_novo'||(ja[k]??null)!==dados[k]);
+    return {sit:muda.length?'atualizar':'igual',linha:i+2,nome,dados,id:ja.id,muda,msgs}; });
+  return {linhas:out,gruposNovos}; }
+function previaImportCad(){ const A=analisarImportCad(), d=CAD_IMP[IMPCAD.tipo], c={novo:0,atualizar:0,igual:0,erro:0}; A.linhas.forEach(x=>c[x.sit]++);
+  IMPCAD.analise=A;
+  const sitTag={novo:'<span class="tag real">novo</span>',atualizar:'<span class="tag orc">atualizar</span>',igual:'<span class="tag">igual</span>',erro:'<span class="badge desp">erro</span>'};
+  const rotCampo={natureza:'natureza',area:'área',ordem:'ordem',ativo:'ativo',grupo_id:'grupo',grupo_novo:'grupo',oculta:'oculta',fora_fluxo:'fora do fluxo',tipo:'tipo',bandeira:'bandeira',dia_fechamento:'fechamento',dia_pagamento:'pagamento'};
+  const det=x=>x.sit==='erro'?esc(x.msgs.join('; ')):x.sit==='atualizar'?'muda: '+esc([...new Set(x.muda.map(k=>rotCampo[k]||k))].join(', ')):x.dados&&x.dados.grupo_novo?'grupo novo: '+esc(A.gruposNovos.get(x.dados.grupo_novo).nome):'';
+  const vis=A.linhas.slice(0,400);
+  openModal('Importar '+d.rot+' · '+esc(IMPCAD.arquivo),`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      ${kpiCard('Novos',String(c.novo),null,'var(--green)')}${kpiCard('Atualizar',String(c.atualizar),null,'var(--amber)')}${kpiCard('Iguais',String(c.igual),null,'var(--txt3)')}${kpiCard('Com erro',String(c.erro),null,'var(--red)')}</div>
+    ${A.gruposNovos.size?`<div class="small" style="margin-bottom:8px">Serão criados <b>${A.gruposNovos.size}</b> grupo(s) novo(s): ${[...A.gruposNovos.values()].map(g=>esc(g.nome)+' <span class="muted">('+g.natureza+')</span>').join(', ')}</div>`:''}
+    ${c.atualizar?`<label class="small" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="icAtualizar" ${IMPCAD.atualizar?'checked':''}> Atualizar os <b>${c.atualizar}</b> cadastro(s) que já existem (só as colunas preenchidas na planilha)</label>`:''}
+    <div class="tblwrap" style="max-height:46vh"><table><thead><tr><th>Linha</th><th>Situação</th><th>Nome</th><th>Detalhe</th></tr></thead><tbody>
+    ${vis.map(x=>`<tr><td class="muted">${x.linha}</td><td>${sitTag[x.sit]}</td><td>${esc(x.nome)||'—'}</td><td class="small">${det(x)}</td></tr>`).join('')}
+    </tbody></table></div>${A.linhas.length>vis.length?`<div class="hint">Mostrando ${vis.length} de ${A.linhas.length} linhas.</div>`:''}
+    ${c.erro?'<div class="hint">As linhas com erro não serão importadas.</div>':''}`,gravarImportCad);
+  const mw=document.querySelector('#modal .modal'); if(mw)mw.classList.add('wide');
+  const cb=$('#icAtualizar'); if(cb) cb.onchange=()=>{ IMPCAD.atualizar=cb.checked; atualizarBotaoImportCad(); };
+  atualizarBotaoImportCad(); }
+function atualizarBotaoImportCad(){ const L=IMPCAD.analise.linhas, n=L.filter(x=>x.sit==='novo').length+(IMPCAD.atualizar?L.filter(x=>x.sit==='atualizar').length:0);
+  const b=$('#modalSave'); b.textContent=n?'Importar '+n:'Nada a importar'; b.disabled=!n; b.style.opacity=n?'':'.5'; }
+async function gravarImportCad(){ const {tipo,analise:A}=IMPCAD, def=CAD_DEF[tipo];
+  const novos=A.linhas.filter(x=>x.sit==='novo'), atual=IMPCAD.atualizar?A.linhas.filter(x=>x.sit==='atualizar'):[];
+  if(!novos.length&&!atual.length) return false;
+  try{
+    // 1) grupos que a planilha de contas pediu e não existem
+    const gid=new Map(); const precisa=new Set([...novos,...atual].map(x=>x.dados.grupo_novo).filter(Boolean));
+    if(precisa.size){ const ord=Math.max(0,...G.grupos.map(g=>g.ordem||0));
+      const {data,error}=await SB.from('fcah_grupo').insert(withEmp([...precisa].map((k,i)=>({...A.gruposNovos.get(k),ordem:ord+1+i})))).select(); if(error)throw error;
+      (data||[]).forEach(g=>gid.set(norm(g.nome),g.id)); }
+    const fim=x=>{ const o={...x.dados}; if(o.grupo_novo){ o.grupo_id=gid.get(o.grupo_novo)??null; delete o.grupo_novo; } return o; };
+    // 2) novos — sem ordem na planilha, seguem a ordem das linhas depois dos que já existem
+    let ord=Math.max(0,...(G[def.cache]||[]).map(x=>x.ordem||0));
+    if(novos.length){ const rows=novos.map(x=>{ const o={nome:x.nome,...fim(x)};
+        if(tipo!=='meios'&&o.ordem==null)o.ordem=++ord; if(tipo==='meios'&&!o.tipo)o.tipo='Outro'; if(tipo==='grupos'&&!o.natureza)o.natureza='Despesa'; return o; });
+      for(let i=0;i<rows.length;i+=500){ const {error}=await SB.from(def.table).insert(withEmp(rows.slice(i,i+500))); if(error)throw error; } }
+    // 3) existentes — só as colunas preenchidas
+    let falhas=0; for(let i=0;i<atual.length;i+=8) await Promise.all(atual.slice(i,i+8).map(async x=>{
+      const {data,error}=await SB.from(def.table).update(fim(x)).eq('id',x.id).select('id'); if(error||!data||!data.length)falhas++; }));
+    await loadGestao(); fillGestaoSelects(); renderCad(); renderLanc(); renderCaixaGer();
+    toast(`${novos.length} novo(s)`+(atual.length?`, ${atual.length-falhas} atualizado(s)`:'')+(precisa.size?`, ${precisa.size} grupo(s) criado(s)`:'')+(falhas?` · ${falhas} não atualizado(s) (sem permissão)`:' ✓'));
+    return true;
+  }catch(e){ toast('Erro ao importar: '+e.message); await loadGestao(); fillGestaoSelects(); renderCad(); return false; } }
+
 /* ISOLAMENTO: o usuário pertence a UMA empresa só — a tela deixa a empresa bem à vista no cadastro */
 function faixaEmpresa(id, nomeEmp){ return `<div class="fld full" id="${id}" style="border:2px solid var(--amber,#d97706);background:rgba(245,158,11,.12);border-radius:10px;padding:10px 12px;line-height:1.45">
   <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.8">Empresa deste usuário</div>
@@ -2695,6 +2797,7 @@ function wireGestao(){
   if($('#slBM')){ $('#slBM').onchange=renderSimLan; $('#slBY').onchange=renderSimLan; $('#slSM').onchange=slResumoUpd; $('#slSY').onchange=slResumoUpd; $('#slN').oninput=slResumoUpd; $('#slGerar').onclick=simLanGerar; }
   $('#cadSubtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('#cadSubtabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');CAD_SUB=b.dataset.s;renderCad();});
   $('#btnNovoCad').onclick=()=> (CAD_SUB==='usuarios' ? abrirNovoUsuario() : abrirFormCad());
+  $('#btnImportCad').onclick=abrirImportCad; $('#fileImpCad').addEventListener('change',lerImportCad);
   $('#btnRegrasClean')&&($('#btnRegrasClean').onclick=resolverRegras);
   $('#btnRegrasView')&&($('#btnRegrasView').onclick=()=>{REGRAS_VIEW=REGRAS_VIEW==='palavra'?'conta':'palavra';renderCad();});
   $('#cadTbl').addEventListener('click',cadTblClick);
