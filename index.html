@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
-<title>FCAH — Controle Financeiro (v2026-12-07c)</title>
+<title>FCAH — Controle Financeiro (v2026-12-07d)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -203,7 +203,7 @@ body.perm-no-lanc #btnNovoLanc, body.perm-no-lanc #btnImport, body.perm-no-lanc 
 body.perm-no-lanc #v-lanc .acts, body.perm-no-lanc #lancBulkConta, body.perm-no-lanc #lancBulkDel,
 body.perm-no-del-lanc #btnDelFut, body.perm-no-del-lanc #btnDelImport, body.perm-no-del-lanc #v-lanc [data-act="del"], body.perm-no-del-lanc #lancBulkDel,
 body.perm-no-rel-lanc #btnExportLanc,
-body.perm-no-fluxo #drillNovo, body.perm-no-fluxo [data-dact], body.perm-no-fluxo #drillBulkConta, body.perm-no-fluxo #drillBulkDel,
+body.perm-no-fluxo #drillNovo, body.perm-no-fluxo #cgNovoLanc, body.perm-no-fluxo [data-dact], body.perm-no-fluxo #drillBulkConta, body.perm-no-fluxo #drillBulkDel,
 body.perm-no-del-fluxo [data-dact="del"], body.perm-no-del-fluxo #drillBulkDel,
 body.perm-no-rel-fluxo #cgExport,
 body.perm-no-simlan #slGerar, body.perm-no-simlan #v-simlan .acts, body.perm-no-simlan [data-simact],
@@ -363,7 +363,7 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
     <button type="button" class="nav-topico"><span>Cadastros</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
     <a data-v="cad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M16.5 11a3 3 0 0 0 0-6M21.5 20.5c0-2.8-1.7-5.2-4.2-6.2"/></svg><span>Cadastros e usuários</span></a>
   </div>
-  <div class="nav-foot" id="navFoot">v2026-12-07c · base FCAH</div>
+  <div class="nav-foot" id="navFoot">v2026-12-07d · base FCAH</div>
 </nav>
 <main class="content">
 
@@ -466,6 +466,7 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
       <div class="grow"></div>
       <div class="fld"><label>Início (12 meses a partir de)</label><div style="display:flex;gap:4px;align-items:center"><button class="iconbtn" id="cgPrev" title="Mês anterior" type="button">‹</button><select id="cgMes" style="min-width:66px"><option value="0">jan</option><option value="1">fev</option><option value="2">mar</option><option value="3">abr</option><option value="4">mai</option><option value="5">jun</option><option value="6">jul</option><option value="7">ago</option><option value="8">set</option><option value="9">out</option><option value="10">nov</option><option value="11">dez</option></select><select id="cgAno" style="min-width:78px"></select><button class="iconbtn" id="cgNext" title="Próximo mês" type="button">›</button></div></div>
       <button class="btn ghost" id="cgExport">⭳ Exportar CSV</button>
+      <button class="btn" id="cgNovoLanc" type="button">＋ Novo lançamento</button>
     </div>
     <div class="kpis" id="cgKpis"></div>
     <div id="cgChartBox" class="cg-chartbox cg-so-mod"><div class="cg-chart-h"><b>Entradas × saídas × saldo de caixa</b><button class="cg-link" id="cgGrafToggle" type="button"></button></div><div id="cgChartCorpo"></div><div class="cg-insights" id="cgInsights"></div></div>
@@ -2834,6 +2835,7 @@ function wireGestao(){
   if($('#cgMes'))$('#cgMes').onchange=renderCaixaGer;
   if($('#cgPrev'))$('#cgPrev').onclick=()=>cgShiftMes(-1); if($('#cgNext'))$('#cgNext').onclick=()=>cgShiftMes(1);
   if($('#cgVerVendas'))$('#cgVerVendas').onclick=simCarregarCenario;
+  if($('#cgNovoLanc'))$('#cgNovoLanc').onclick=()=>abrirFormLanc();
   $('#cgTbl').addEventListener('click',cgCellClick);
   wireCaixaModerno();
   if($('#slBM')){ $('#slBM').onchange=renderSimLan; $('#slBY').onchange=renderSimLan; $('#slSM').onchange=slResumoUpd; $('#slSY').onchange=slResumoUpd; $('#slN').oninput=slResumoUpd; $('#slGerar').onclick=simLanGerar; }
