@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
-<title>FCAH — Controle Financeiro (v2026-12-07b)</title>
+<title>FCAH — Controle Financeiro (v2026-12-07c)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -207,7 +207,7 @@ body.perm-no-fluxo #drillNovo, body.perm-no-fluxo [data-dact], body.perm-no-flux
 body.perm-no-del-fluxo [data-dact="del"], body.perm-no-del-fluxo #drillBulkDel,
 body.perm-no-rel-fluxo #cgExport,
 body.perm-no-simlan #slGerar, body.perm-no-simlan #v-simlan .acts, body.perm-no-simlan [data-simact],
-body.perm-no-cad #btnNovoCad, body.perm-no-cad #btnImportCad, body.perm-no-cad #btnRegrasView, body.perm-no-cad #btnRegrasClean, body.perm-no-cad #v-cad .acts,
+body.perm-no-cad #btnNovoCad, body.perm-no-cad #btnImportCad, body.perm-no-cad #cfReordenar, body.perm-no-cad #btnRegrasView, body.perm-no-cad #btnRegrasClean, body.perm-no-cad #v-cad .acts,
 body.perm-no-del-cad #v-cad [data-act="del"]{ display:none !important; }
 /* Análise de Impactos */
 .imp-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
@@ -363,7 +363,7 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
     <button type="button" class="nav-topico"><span>Cadastros</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
     <a data-v="cad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M16.5 11a3 3 0 0 0 0-6M21.5 20.5c0-2.8-1.7-5.2-4.2-6.2"/></svg><span>Cadastros e usuários</span></a>
   </div>
-  <div class="nav-foot" id="navFoot">v2026-12-07b · base FCAH</div>
+  <div class="nav-foot" id="navFoot">v2026-12-07c · base FCAH</div>
 </nav>
 <main class="content">
 
@@ -2528,11 +2528,27 @@ function cadContasFiltradas(){ const f=CAD_CFILTRO; const q=(f.nome||'').toLower
   return (G.contas||[]).filter(c=>{ if(f.nat && ctaNat(c.id)!==f.nat)return false; if(f.grupo && String(c.grupo_id)!==f.grupo)return false; if(q && !String(c.nome||'').toLowerCase().includes(q))return false; return true; }); }
 function cadContasTableHtml(){ const natBadge=n=>`<span class="badge ${n==='Receita'?'rec':'desp'}">${n||'Despesa'}</span>`;
   const byNatNome=(natA,natB,nomeA,nomeB)=>(natA||'').localeCompare(natB||'')||String(nomeA).localeCompare(String(nomeB));
-  const list=cadContasFiltradas().slice().sort((a,b)=>byNatNome(ctaNat(a.id),ctaNat(b.id),a.nome,b.nome));
-  let h='<thead><tr><th>Natureza</th><th>Nome</th><th>Grupo</th><th>Oculta</th><th>Ativo</th><th></th></tr></thead><tbody>'+
-    list.map(c=>`<tr><td>${natBadge(ctaNat(c.id))}</td><td>${esc(c.nome)}</td><td>${esc(grpNome(c.grupo_id))}</td><td>${c.oculta?'Sim':'Não'}</td><td>${c.ativo?'Sim':'Não'}</td>${acts(c.id)}</tr>`).join('');
-  if(!list.length) h+=`<tr><td colspan="6"><div class="empty">${(G.contas||[]).length?'Nenhuma conta com esses filtros.':'Nenhuma conta cadastrada. Clique em “＋ Novo”.'}</div></td></tr>`;
+  const ordemDe=c=>c.ordem==null?Infinity:c.ordem; // lista na mesma ordem do Fluxo: natureza, Ordem, nome
+  const list=cadContasFiltradas().slice().sort((a,b)=>(ctaNat(a.id)||'').localeCompare(ctaNat(b.id)||'')||ordemDe(a)-ordemDe(b)||String(a.nome).localeCompare(String(b.nome),'pt',{sensitivity:'base',numeric:true}));
+  let h='<thead><tr><th>Natureza</th><th style="width:60px">Ordem</th><th>Nome</th><th>Grupo</th><th>Oculta</th><th>Ativo</th><th></th></tr></thead><tbody>'+
+    list.map(c=>`<tr><td>${natBadge(ctaNat(c.id))}</td><td class="muted">${c.ordem??'—'}</td><td>${esc(c.nome)}</td><td>${esc(grpNome(c.grupo_id))}</td><td>${c.oculta?'Sim':'Não'}</td><td>${c.ativo?'Sim':'Não'}</td>${acts(c.id)}</tr>`).join('');
+  if(!list.length) h+=`<tr><td colspan="7"><div class="empty">${(G.contas||[]).length?'Nenhuma conta com esses filtros.':'Nenhuma conta cadastrada. Clique em “＋ Novo”.'}</div></td></tr>`;
   return h+'</tbody>'; }
+/* grava ordem = 1, 2, 3… em TODAS as contas da empresa, pelo nome em ordem alfabética (sem diferença de acento/maiúsculas;
+   números em ordem natural: "Conta 2" antes de "Conta 10"). O Fluxo Gerencial lista as contas de cada grupo por essa ordem. */
+async function reordenarContasAZ(){
+  const az=(G.contas||[]).slice().sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt',{sensitivity:'base',numeric:true})||a.id-b.id);
+  const muda=az.map((c,i)=>({c,ordem:i+1})).filter(x=>x.c.ordem!==x.ordem);
+  if(!muda.length){ toast('As contas já estão em ordem alfabética ✓'); return; }
+  if(!confirm(`Reordenar as ${az.length} contas em ordem alfabética?\n\n${muda.length} conta(s) terão a ordem alterada (de 1 a ${az.length}). A ordem anterior não fica guardada.`)) return;
+  const b=$('#cfReordenar'); if(b){ b.disabled=true; b.textContent='Gravando…'; }
+  let falhas=0;
+  for(let i=0;i<muda.length;i+=10) await Promise.all(muda.slice(i,i+10).map(async x=>{
+    const {data,error}=await SB.from('fcah_conta_cad').update({ordem:x.ordem}).eq('id',x.c.id).select('id');
+    if(error||!data||!data.length) falhas++; else x.c.ordem=x.ordem; }));
+  if(b){ b.disabled=false; b.textContent='🔤 Reordenar A→Z'; }
+  cadRenderContasBody(); renderCaixaGer();
+  toast(falhas?`${muda.length-falhas} conta(s) reordenada(s) · ${falhas} não gravada(s) (sem permissão)`:`${muda.length} conta(s) reordenada(s) em ordem alfabética ✓`); }
 function cadRenderContasBody(){ const t=$('#cadTbl'); if(t)t.innerHTML=cadContasTableHtml(); const r=$('#cfResumo'); if(r)r.textContent=cadContasFiltradas().length+' de '+(G.contas||[]).length+' conta(s)'; }
 function cadBuildContaFiltros(){ const box=$('#cadFiltros'); if(!box)return; box.hidden=false;
   const grpOpts='<option value="">Todos os grupos</option>'+G.grupos.slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome))).map(g=>`<option value="${g.id}">${esc(g.nome)} · ${g.natureza||'Despesa'}</option>`).join('');
@@ -2542,11 +2558,13 @@ function cadBuildContaFiltros(){ const box=$('#cadFiltros'); if(!box)return; box
       <div class="fld"><label>Grupo</label><select id="cfGrupo">${grpOpts}</select></div>
       <div class="fld"><label>Nome (ou parte)</label><input type="text" id="cfNome" placeholder="buscar conta…"></div>
       <button class="btn ghost" id="cfLimpar" type="button">limpar</button>
-      <div class="grow"></div><div class="small muted" id="cfResumo"></div></div>`;
+      <div class="grow"></div><div class="small muted" id="cfResumo"></div>
+      <button class="btn sec" id="cfReordenar" type="button" title="Grava a ordem de todas as contas pela ordem alfabética do nome">🔤 Reordenar A→Z</button></div>`;
     box.dataset.built='1';
     $('#cfNat').onchange=()=>{CAD_CFILTRO.nat=$('#cfNat').value; cadRenderContasBody();};
     $('#cfGrupo').onchange=()=>{CAD_CFILTRO.grupo=$('#cfGrupo').value; cadRenderContasBody();};
     $('#cfNome').oninput=()=>{CAD_CFILTRO.nome=$('#cfNome').value; cadRenderContasBody();};
+    $('#cfReordenar').onclick=reordenarContasAZ;
     $('#cfLimpar').onclick=()=>{CAD_CFILTRO.nat='';CAD_CFILTRO.grupo='';CAD_CFILTRO.nome='';$('#cfNat').value='';$('#cfGrupo').value='';$('#cfNome').value='';cadRenderContasBody();};
   } else { const sel=$('#cfGrupo'); if(sel){ const cur=CAD_CFILTRO.grupo; sel.innerHTML=grpOpts; sel.value=cur; }
     if($('#cfNat'))$('#cfNat').value=CAD_CFILTRO.nat; if($('#cfNome'))$('#cfNome').value=CAD_CFILTRO.nome; }
