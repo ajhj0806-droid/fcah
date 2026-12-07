@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
-<title>FCAH — Controle Financeiro (v2026-12-07a)</title>
+<title>FCAH — Controle Financeiro (v2026-12-07b)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -363,7 +363,7 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
     <button type="button" class="nav-topico"><span>Cadastros</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
     <a data-v="cad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M16.5 11a3 3 0 0 0 0-6M21.5 20.5c0-2.8-1.7-5.2-4.2-6.2"/></svg><span>Cadastros e usuários</span></a>
   </div>
-  <div class="nav-foot" id="navFoot">v2026-12-07a · base FCAH</div>
+  <div class="nav-foot" id="navFoot">v2026-12-07b · base FCAH</div>
 </nav>
 <main class="content">
 
@@ -1652,9 +1652,13 @@ function normDate(v){ if(v==null||v==='')return null;
   if(typeof v==='number'){ if(v<32874||v>73051)return null; const d=new Date(Math.round((v-25569)*86400*1000));return isNaN(d)?null:d.toISOString().slice(0,10);}
   const s=String(v).trim();
   let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m)return `${m[1]}-${m[2]}-${m[3]}`;
-  m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if(m){let y=m[3];if(y.length===2)y='20'+y;return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;}
+  m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/); if(m){let y=m[3];if(y.length===2)y='20'+y;return dataOk(y,m[2],m[1]);}
+  m=s.match(/^([a-zç]{3})[a-zç]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/i); if(m&&MES_TXT[norm(m[1])])return dataOk(m[3],MES_TXT[norm(m[1])],m[2]);
+  m=s.match(/^(\d{1,2})[\s\/.-]+(?:de\s+)?([a-zç]{3})[a-zç]*\.?[\s\/.-]+(?:de\s+)?(\d{2,4})\b/i); if(m&&MES_TXT[norm(m[2])]){let y=m[3];if(y.length===2)y='20'+y;return dataOk(y,MES_TXT[norm(m[2])],m[1]);}
   return null;
 }
+const MES_TXT={jan:1,feb:2,fev:2,mar:3,apr:4,abr:4,may:5,mai:5,jun:6,jul:7,aug:8,ago:8,sep:9,set:9,oct:10,out:10,nov:11,dec:12,dez:12};
+function dataOk(y,mo,d){ y=+y; mo=+mo; d=+d; if(!(mo>=1&&mo<=12&&d>=1&&d<=31&&y>=1900&&y<=2100))return null; return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
 /* ===== IMPORTAÇÃO DE EXTRATOS / FATURAS (banco) ===== */
 function csvToMatrix(txt){
   const lines=txt.split(/\r?\n/).filter(l=>l.length); if(!lines.length)return [];
@@ -1692,11 +1696,13 @@ function detectCols(matrix){
     if(valorIdx==null){ let bestFill=-1; numCols.forEach(c=>{const fill=dataRows.filter(r=>r[c]!=null&&String(r[c]).trim()!=='').length; if(fill>bestFill){bestFill=fill;valorIdx=c;}}); }
     if(valorIdx==null)valorIdx=numCols[0];
   }
+  const porTitulo=nomes=>header.findIndex((h,c)=>c!==dateIdx&&nomes.includes(norm(h)));
+  const contaIdx=porTitulo(['conta','contagerencial','contacontabil','categoria','planodecontas']), meioIdx=porTitulo(['meio','meiodepagamento','meiopagamento','formadepagamento','formapagamento']);
   // descrição: coluna textual (não data/num) com maior comprimento médio
-  let descIdx=-1,bestLen=0; for(let c=0;c<nC;c++){ if(c===dateIdx||c===valorIdx||c===credIdx||c===debIdx)continue;
+  let descIdx=-1,bestLen=0; for(let c=0;c<nC;c++){ if(c===dateIdx||c===valorIdx||c===credIdx||c===debIdx||c===contaIdx||c===meioIdx)continue;
     let tot=0,cnt=0; dataRows.forEach(r=>{const s=String(r[c]==null?'':r[c]).trim(); if(s&&!isDateCell(s)&&!looksNum(s)){tot+=s.length;cnt++;}});
     const avg=cnt?tot/cnt:0; if(avg>bestLen && cnt>=Math.max(2,dataRows.length*0.3)){bestLen=avg;descIdx=c;} }
-  return {headerRow,header,dataRows,nC,dateIdx,valorIdx:(valorIdx==null?-1:valorIdx),credIdx,debIdx,descIdx};
+  return {headerRow,header,dataRows,nC,dateIdx,valorIdx:(valorIdx==null?-1:valorIdx),credIdx,debIdx,descIdx,contaIdx,meioIdx};
 }
 function buildTx(det, colOverride){
   const d=Object.assign({},det,colOverride||{});
@@ -1711,9 +1717,10 @@ function buildTx(det, colOverride){
     else if(d.valorIdx>=0){ valor=numVal(r[d.valorIdx]); }
     if(d.invert) valor=-valor;
     const card=(d.cardIdx!=null&&d.cardIdx>=0)?String(r[d.cardIdx]||'').trim():'';
-    // linhas de resumo (saldo/total/subtotal/soma…) não são lançamentos
-    const ehLixo=/^(saldo|saldos|total|totais|sub.?total|soma|somat[oó]rio|s\s*a\s*l\s*d\s*o)\b/i.test(desc);
-    if(dp && valor && Math.abs(valor)>0.0001 && !ehLixo){ out.push({data:dp,desc,valor,card}); } // importa tudo exceto valor zero/vazio e linhas de resumo
+    const cel=i=>(i!=null&&i>=0)?String(r[i]==null?'':r[i]).trim():'', conta=cel(d.contaIdx), meio=cel(d.meioIdx);
+    // linhas de resumo (saldo/total/subtotal/soma…) não são lançamentos — exceto quando a planilha diz a conta da linha
+    const ehLixo=!conta && /^(saldo|saldos|total|totais|sub.?total|soma|somat[oó]rio|s\s*a\s*l\s*d\s*o)\b/i.test(desc);
+    if(dp && valor && Math.abs(valor)>0.0001 && !ehLixo){ out.push({data:dp,desc,valor,card,conta,meio}); } // importa tudo exceto valor zero/vazio e linhas de resumo
     else if(desc||dp||valor){ ignoradas.push({data:dp,desc,valor}); }
   });
   return {tx:out, ignoradas:ignoradas.length};
@@ -1787,6 +1794,9 @@ function importBankReview(){
     <div class="fld"><label>Descrição</label><select id="ovDesc">${colOpts(det,o.descIdx!=null?o.descIdx:det.descIdx,false)}</select></div>
     <div class="fld"><label>Descrição — coluna 2 (concatenada à Descrição 1 com um espaço)</label><select id="ovDesc2">${colOpts(det,o.descIdx2!=null?o.descIdx2:-1,true)}</select></div>
     <div class="fld"><label>Valor</label><select id="ovValor">${colOpts(det,o.valorIdx!=null?o.valorIdx:det.valorIdx,false)}</select></div>
+    <div class="fld"><label>Conta — coluna da planilha (opcional)</label><select id="ovConta">${colOpts(det,o.contaIdx!=null?o.contaIdx:det.contaIdx,true)}</select><div class="hint">associa cada lançamento pelo nome da conta; sem ela, a conta vem das regras pela descrição.</div></div>
+    <div class="fld"><label>Meio de pagamento — coluna (opcional)</label><select id="ovMeio">${colOpts(det,o.meioIdx!=null?o.meioIdx:det.meioIdx,true)}</select></div>
+    <div class="fld full"><label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--green);border-radius:8px;background:rgba(34,197,94,.08);font-weight:600;cursor:pointer"><input type="checkbox" id="ovNat" ${(o.natConta!=null?o.natConta:det.contaIdx>=0)?'checked':''} style="width:16px;height:16px"> Valor positivo segue a natureza da conta (Receita/Despesa do grupo) — negativo é estorno</label><div class="hint">Desmarcado (extrato de banco): positivo é entrada e negativo é saída.</div></div>
     <div class="fld"><label>&nbsp;</label><label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--amber);border-radius:8px;background:rgba(245,158,11,.10);font-weight:600;cursor:pointer"><input type="checkbox" id="ovInvert" ${o.invert?'checked':''} style="width:16px;height:16px"> ⇅ Inverter sinais dos valores (+ ↔ −)</label></div>
     <div class="fld full"><label style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--accent);border-radius:8px;background:rgba(59,130,246,.10);font-weight:600;cursor:pointer"><input type="checkbox" id="impCartao" ${IMPB.card&&IMPB.card.on?'checked':''} style="width:16px;height:16px"> 💳 É fatura de Cartão de Crédito?</label></div>
     <div class="fld full" id="impCardFields" style="display:${IMPB.card&&IMPB.card.on?'block':'none'};border:1px solid var(--accent);border-radius:8px;padding:10px;background:rgba(59,130,246,.05)">
@@ -1800,7 +1810,7 @@ function importBankReview(){
   <div class="row" style="align-items:center;gap:12px;margin-bottom:4px">
     <div class="small muted" id="impResumo"></div>
     <div class="grow"></div>
-    <label class="small" title="Marcado: grava os novos NOMES associados às CONTAS informadas nesta importação. Desmarcado: mantém as CONTAS e NOMES já gravados." style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="impAprender" checked> aprender regras&nbsp;<span style="opacity:.7">ⓘ</span></label>
+    <label class="small" title="Marcado: grava os novos NOMES associados às CONTAS informadas nesta importação. Desmarcado: mantém as CONTAS e NOMES já gravados." style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="impAprender" ${(IMPB.aprender!=null?IMPB.aprender:det.contaIdx<0)?'checked':''}> aprender regras&nbsp;<span style="opacity:.7">ⓘ</span></label>
     <button class="btn sec" id="impReassoc" title="Refaz a associação das contas usando as colunas escolhidas (Descrição 1 e 2)">🔄 Recarregar associação</button>
     <button class="btn" id="impDoBtn">⭱ Importar</button>
   </div>
@@ -1810,7 +1820,8 @@ function importBankReview(){
   openModal('Importar extrato / fatura · '+esc(IMPB.fileName),body,null);
   const mw=document.querySelector('#modal .modal'); if(mw)mw.classList.add('wide');
   $('#modalCancel').textContent='Fechar';
-  ['ovData','ovDesc','ovDesc2','ovValor','ovInvert','ovCardCol'].forEach(id=>{const el=$('#'+id); if(el)el.onchange=impRefreshPreview;});
+  ['ovData','ovDesc','ovDesc2','ovValor','ovInvert','ovCardCol','ovConta','ovMeio','ovNat'].forEach(id=>{const el=$('#'+id); if(el)el.onchange=impRefreshPreview;});
+  $('#impAprender').onchange=()=>{IMPB.aprender=$('#impAprender').checked;};
   $('#impDataPag')&&($('#impDataPag').onchange=()=>{IMPB.dataPag=$('#impDataPag').value;});
   const cardChk=$('#impCartao'); if(cardChk)cardChk.onchange=()=>{ const f=$('#impCardFields'); if(f)f.style.display=cardChk.checked?'block':'none'; impRefreshPreview(); };
   $('#impDoBtn').onclick=importBankConfirm;
@@ -1834,28 +1845,41 @@ function rebuildCardMap(){
   box.innerHTML=h;
   [...box.querySelectorAll('.cardmap')].forEach(s=>{ s.onchange=()=>{ IMPB.card.map[s.dataset.key]=s.value||''; impRefreshPreview(); }; });
 }
+/* tipo do lançamento importado: pelo sinal (extrato) ou, marcado "natureza da conta", pela natureza do grupo da conta (negativo = estorno) */
+function impTipo(valor,conta){ if(IMPB.over&&IMPB.over.natConta&&conta){ const nat=grpNat(conta.grupo_id); return valor>=0?nat:(nat==='Receita'?'Despesa':'Receita'); } return valor>=0?'Receita':'Despesa'; }
+const impMeioId=n=>{ const m=n?G.meios.find(x=>norm(x.nome)===norm(n)):null; return m?m.id:null; };
 function impRefreshPreview(){
   const cardOn=$('#impCartao')&&$('#impCartao').checked;
   const cardCol=(cardOn&&$('#ovCardCol'))?+$('#ovCardCol').value:-1;
   IMPB.card=IMPB.card||{}; IMPB.card.on=!!cardOn; IMPB.card.col=cardCol; IMPB.card.map=IMPB.card.map||{};
   IMPB.dataPag=$('#impDataPag')?$('#impDataPag').value:'';
-  IMPB.over={dateIdx:+$('#ovData').value, descIdx:+$('#ovDesc').value, descIdx2:+$('#ovDesc2').value, valorIdx:+$('#ovValor').value, cardIdx:(cardOn?cardCol:-1), credIdx:-1, debIdx:-1, invert:$('#ovInvert').checked};
+  IMPB.over={dateIdx:+$('#ovData').value, descIdx:+$('#ovDesc').value, descIdx2:+$('#ovDesc2').value, valorIdx:+$('#ovValor').value, cardIdx:(cardOn?cardCol:-1), credIdx:-1, debIdx:-1, invert:$('#ovInvert').checked,
+    contaIdx:+$('#ovConta').value, meioIdx:+$('#ovMeio').value, natConta:$('#ovNat').checked};
   const {tx,ignoradas}=buildTx(IMPB.det,IMPB.over); IMPB.tx=tx;
   if(cardOn && cardCol>=0){ const curKeys=[...document.querySelectorAll('#impCardMap .cardmap')].map(s=>s.dataset.key).sort().join('|');
     const newKeys=[...new Set(tx.map(t=>cardKeyFromCell(t.card)))].sort().join('|');
     if(curKeys!==newKeys) rebuildCardMap(); }
   else { const b=$('#impCardMap'); if(b)b.innerHTML=''; }
-  $('#impResumo').innerHTML=`<b>${tx.length}</b> lançamento(s) reconhecido(s) · ${ignoradas} ignorada(s) (totais, saldos, textos)`;
+  const contaNome=n=>{ const c=n?G.contas.find(x=>norm(x.nome)===norm(n)):null; return c?c.nome:n; };
+  const faltaC=[...new Set(tx.filter(t=>t.conta&&!G.contas.some(c=>norm(c.nome)===norm(t.conta))).map(t=>t.conta))];
+  const faltaM=[...new Set(tx.filter(t=>t.meio&&!impMeioId(t.meio)).map(t=>t.meio))];
+  $('#impResumo').innerHTML=`<b>${tx.length}</b> lançamento(s) reconhecido(s) · ${ignoradas} ignorada(s) (totais, saldos, textos)`+
+    (faltaC.length?`<div style="color:var(--amber);margin-top:4px">⚠ ${faltaC.length} conta(s) da planilha não existem nos Cadastros e serão criadas <b>sem grupo</b>: ${faltaC.slice(0,12).map(esc).join(', ')}${faltaC.length>12?'…':''}. Para já virem no grupo certo, importe antes em Cadastros → Contas.</div>`:'')+
+    (faltaM.length?`<div style="color:var(--amber);margin-top:4px">⚠ Meio(s) não cadastrado(s) — ficam sem meio: ${faltaM.map(esc).join(', ')}</div>`:'');
   let h='';
   if(!tx.length){ h='<div class="empty">Nenhum lançamento reconhecido. Ajuste as colunas acima.</div>'; }
   else{
-    h='<div class="tblwrap" style="max-height:320px;overflow:auto"><table id="impTbl"><thead><tr><th>Data compra</th><th>Descrição</th><th>Valor</th><th>Conta (associação)</th></tr></thead><tbody>';
+    const temMeio=tx.some(t=>t.meio);
+    h='<div class="tblwrap" style="max-height:320px;overflow:auto"><table id="impTbl"><thead><tr><th>Data compra</th><th>Descrição</th><th>Valor</th>'+(temMeio?'<th>Meio</th>':'')+'<th>Conta (associação)</th></tr></thead><tbody>';
     tx.forEach((t,i)=>{ const cls=t.valor<0?'neg':'pos'; let cell;
       if(cardOn){ const k=cardKeyFromCell(t.card); const cid=IMPB.card.map[k]; let conta=cid?G.contas.find(c=>c.id==cid):null;
         if(!conta){ const mc=matchContaByDesc(t.desc); conta=mc?G.contas.find(c=>c.id===mc):null; }
         const nm=conta?conta.nome:''; cell=`<span class="${nm?'':'muted'}">💳 ${esc(k)}${nm?(' → '+esc(nm)):' — sem conta'}</span>`; }
-      else{ const cid=matchContaByDesc(t.desc); const cn=cid?(G.contas.find(c=>c.id===cid)||{}).nome:''; cell=`<input list="impContasDL" class="impconta" data-i="${i}" value="${esc(cn)}" placeholder="sem conta" style="width:190px">`; }
-      h+=`<tr><td>${fmtData(t.data)}</td><td>${esc(t.desc)}</td><td class="money ${cls}">${fmt.format(t.valor)}</td><td>${cell}</td></tr>`; });
+      else{ let cn=t.conta?contaNome(t.conta):''; if(!cn){ const cid=matchContaByDesc(t.desc); cn=cid?(G.contas.find(c=>c.id===cid)||{}).nome:''; }
+        cell=`<input list="impContasDL" class="impconta" data-i="${i}" value="${esc(cn)}" placeholder="sem conta" style="width:190px">`; }
+      const tp=impTipo(t.valor, G.contas.find(c=>norm(c.nome)===norm(t.conta||'')));
+      const meioCel=temMeio?`<td class="${t.meio&&!impMeioId(t.meio)?'muted':''}">${esc(t.meio)||'—'}</td>`:'';
+      h+=`<tr><td>${fmtData(t.data)}</td><td>${esc(t.desc)}</td><td class="money ${tp==='Receita'?'pos':'neg'}">${tp==='Receita'?'+':'−'} ${fmt.format(Math.abs(t.valor))}</td>${meioCel}<td>${cell}</td></tr>`; });
     h+='</tbody></table></div>';
   }
   $('#impPreviewBox').innerHTML=h;
@@ -1894,8 +1918,8 @@ async function importBankConfirm(){
     if(cardOn){ const k=cardKeyFromCell(t.card); const cid=cardMap[k]; conta=cid?G.contas.find(c=>c.id==cid):null;
       if(!conta){ const mc=matchContaByDesc(t.desc); conta=mc?G.contas.find(c=>c.id===mc):null; } }
     else{ const inp=contaInputs[i]; const v=inp?inp.value.trim():''; conta=v?G.contas.find(c=>norm(c.nome)===norm(v)):null; }
-    const conta_id=conta?conta.id:null; const grupo_id=conta?conta.grupo_id:null; const tipo=t.valor>=0?'Receita':'Despesa';
-    rows.push({tipo,valor:Math.abs(t.valor),conta_id,grupo_id,meio_id:null,data_compra:t.data,data_pagamento:(payDate||t.data),descricao:t.desc,parcela_num:1,parcela_total:1,lote,fonte:nome,origem:IMPB.kind,_conta:conta});
+    const conta_id=conta?conta.id:null; const grupo_id=conta?conta.grupo_id:null; const tipo=impTipo(t.valor,conta);
+    rows.push({tipo,valor:Math.abs(t.valor),conta_id,grupo_id,meio_id:impMeioId(t.meio),data_compra:t.data,data_pagamento:(payDate||t.data),descricao:t.desc,parcela_num:1,parcela_total:1,lote,fonte:nome,origem:IMPB.kind,_conta:conta});
   });
   if(!cardOn && aprender){
     // ambiguidade no lote: token que aparece apontando para contas diferentes não vira palavra-chave
