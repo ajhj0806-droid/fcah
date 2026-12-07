@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
-<title>FCAH — Controle Financeiro (v2026-12-07d)</title>
+<title>FCAH — Controle Financeiro (v2026-12-07e)</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -194,6 +194,7 @@ td.acts{white-space:nowrap;text-align:right}
 .empty{text-align:center;color:var(--txt3);padding:30px;font-size:13px}
 .cgcell{cursor:pointer}
 .cgcell:hover{background:var(--panel2);box-shadow:inset 0 0 0 1px var(--accent)}
+.ico-lixo{display:inline-block;vertical-align:-2px}
 </style>
 </head>
 <body>
@@ -363,7 +364,7 @@ body.perm-no-impactos #impSalvar, body.perm-no-impactos #impSalvarComo, body.per
     <button type="button" class="nav-topico"><span>Cadastros</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
     <a data-v="cad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20.5c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5M16.5 11a3 3 0 0 0 0-6M21.5 20.5c0-2.8-1.7-5.2-4.2-6.2"/></svg><span>Cadastros e usuários</span></a>
   </div>
-  <div class="nav-foot" id="navFoot">v2026-12-07d · base FCAH</div>
+  <div class="nav-foot" id="navFoot">v2026-12-07e · base FCAH</div>
 </nav>
 <main class="content">
 
@@ -760,14 +761,14 @@ function renderSim(){
       `<td class="money pos">${fmt.format(rec)}</td><td class="money neg">${fmt.format(cu)}</td>`+
       `<td><input type="number" class="simaliq" data-id="${p.id}" value="${p.aliquota||0}" step="0.01" style="width:60px"> %</td><td class="money neg">${trib?fmt.format(trib):'—'}</td>`+
       `<td class="small">R: ${ctaTag(p.conta_receita_id)}<br>C: ${ctaTag(p.conta_custo_id)}<br>T: ${p.aliquota>0?ctaTag(p.conta_tributo_id):'<span class="muted">—</span>'}</td>`+
-      `<td class="acts"><button class="actbtn" data-sact="prod-edit" data-id="${p.id}">✎</button> <button class="actbtn del" data-sact="prod-del" data-id="${p.id}">✕</button></td></tr>`; });
+      `<td class="acts"><button class="actbtn" data-sact="prod-edit" data-id="${p.id}">✎</button> <button class="actbtn del" data-sact="prod-del" data-id="${p.id}"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td></tr>`; });
   h+='</tbody>';$('#simProdTbl').innerHTML=h;
   // 2. Despesas
   h='<thead><tr><th style="min-width:150px">Despesa</th><th>Modo</th><th>Valor / %</th><th>Tipo</th><th>Prazo (fluxo)</th><th style="min-width:140px">Conta (fluxo)</th><th></th></tr></thead><tbody>';
   if(!SIM.despesas.length) h+='<tr><td colspan="7"><div class="empty">Nenhuma despesa.</div></td></tr>';
   SIM.despesas.forEach(d=>{ const v=d.modo==='Percentual'?fmt2.format(d.valor)+'%':'R$ '+fmt.format(d.valor);
     const regra=d.regra_prazo||'mensal'; const prazo= regra==='entrega'?'por entrega': regra==='recebimento'?'por recebimento': ('mensal × '+(parseInt(d.n_meses)||1));
-    h+=`<tr><td>${esc(d.nome)}</td><td>${esc(d.modo)}</td><td>${v}</td><td>${esc(d.tipo)}</td><td class="small">${prazo}</td><td class="small">${ctaTag(d.conta_id)}</td><td class="acts"><button class="actbtn" data-sact="desp-edit" data-id="${d.id}">✎</button> <button class="actbtn del" data-sact="desp-del" data-id="${d.id}">✕</button></td></tr>`; });
+    h+=`<tr><td>${esc(d.nome)}</td><td>${esc(d.modo)}</td><td>${v}</td><td>${esc(d.tipo)}</td><td class="small">${prazo}</td><td class="small">${ctaTag(d.conta_id)}</td><td class="acts"><button class="actbtn" data-sact="desp-edit" data-id="${d.id}">✎</button> <button class="actbtn del" data-sact="desp-del" data-id="${d.id}"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td></tr>`; });
   h+='</tbody>';$('#simDespTbl').innerHTML=h;
   // 3. Resultado (totais do negócio — soma de todas as entregas/meses)
   h='<thead><tr><th>Linha</th><th>Receitas</th><th>Tributos</th><th>Custos</th><th>Despesas</th><th>Resultado</th><th>Margem %</th></tr></thead><tbody>';
@@ -880,7 +881,7 @@ async function simCarregarCenario(){
     lista.forEach(c=>{ const r=c.resultado||{}; const noFluxo=c.lote||c.convertida;
       const fx=noFluxo?'<span class="badge rec" title="Lançamentos desta venda estão no Fluxo Gerencial">no fluxo</span>':'<span class="muted">—</span>';
       const btnEditar=`<button class="actbtn" style="${bs}" data-editcen="${c.id}" title="Carregar esta venda na tela para editar os valores">✎ Editar</button>`;
-      const btnExcluir=`<button class="actbtn del" style="${bs};color:var(--red);border-color:var(--red)" data-delcen="${c.id}" title="Excluir a venda${c.convertida?' (os lançamentos já convertidos permanecem no fluxo)':' (e seus lançamentos no fluxo)'}">✕</button>`;
+      const btnExcluir=`<button class="actbtn del" style="${bs};color:var(--red);border-color:var(--red)" data-delcen="${c.id}" title="Excluir a venda${c.convertida?' (os lançamentos já convertidos permanecem no fluxo)':' (e seus lançamentos no fluxo)'}"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>`;
       let acts;
       if(c.convertida){
         acts=`<span class="badge" style="background:rgba(34,197,94,.15);color:var(--green);font-weight:650;margin-right:6px" title="Venda convertida: os lançamentos são reais e definitivos no fluxo">✅ Convertida</span>${btnEditar} ${btnExcluir}`;
@@ -1468,7 +1469,7 @@ function renderLanc(){
     const contaTxt=l.conta_id?esc(ctaNome(l.conta_id)):'<span class="muted">sem conta</span>';
     const simTag=l.simulado?'<span class="tag" style="background:rgba(245,158,11,.18);color:var(--amber);font-weight:700;margin-right:6px">🧪 SIM</span>':'';
     h+=`<tr${l.simulado?' style="background:rgba(245,158,11,.06)"':''}><td><input type="checkbox" class="lancSel" data-id="${l.id}" ${LANC_SEL.has(l.id)?'checked':''}></td><td>${fmtData(l.data_pagamento)}</td><td>${simTag}${esc(l.descricao)||'<span class="muted">—</span>'}</td><td>${contaTxt}</td><td class="muted small">${esc(l.fonte)||'—'}</td><td>${esc(meioNome(l.meio_id))}</td><td>${parc}</td><td class="money ${cls}">${sig} R$ ${fmt.format(Math.abs(l.valor))}</td>`+
-      `<td class="acts"><button class="actbtn" data-act="edit" data-id="${l.id}" title="Editar">✎</button> <button class="actbtn" data-act="dup" data-id="${l.id}" title="Duplicar">⧉</button> <button class="actbtn del" data-act="del" data-id="${l.id}" title="Excluir">✕</button></td></tr>`;
+      `<td class="acts"><button class="actbtn" data-act="edit" data-id="${l.id}" title="Editar">✎</button> <button class="actbtn" data-act="dup" data-id="${l.id}" title="Duplicar">⧉</button> <button class="actbtn del" data-act="del" data-id="${l.id}" title="Excluir"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td></tr>`;
   });
   h+='</tbody>';$('#lancTbl').innerHTML=h;
   renderLancBulk(rows);
@@ -2428,7 +2429,7 @@ function abrirDrill(scope,id,mes){
     body+=`<div class="tblwrap"><table id="drillTbl"><thead><tr><th style="width:24px"><input type="checkbox" id="drillSelAll" ${allSel?'checked':''} title="Selecionar todos"></th><th class="dsort" data-sortkey="data" style="cursor:pointer" title="Ordenar por data">Data<span class="muted">${arw('data')}</span></th><th class="dsort" data-sortkey="desc" style="cursor:pointer" title="Ordenar por descrição">Descrição<span class="muted">${arw('desc')}</span></th><th>Conta</th><th>Meio</th><th class="dsort" data-sortkey="valor" style="cursor:pointer" title="Ordenar por valor">Valor<span class="muted">${arw('valor')}</span></th><th></th></tr></thead><tbody>`;
     rows.forEach(l=>{ const sv=sgv(l); const sig=sv<0?'−':'+',cls=sv<0?'neg':'pos'; const parc=l.parcela_total>1?` <span class="muted">${l.parcela_num}/${l.parcela_total}</span>`:'';
       body+=`<tr${l.simulado?' style="background:rgba(245,158,11,.06)"':''}><td><input type="checkbox" class="drillSel" data-id="${l.id}" ${DRILL_SEL.has(l.id)?'checked':''}></td><td>${fmtData(l.data_pagamento)}</td><td>${l.simulado?'<span class="tag" style="background:rgba(245,158,11,.18);color:var(--amber);font-weight:700;margin-right:6px">🧪 SIM</span>':''}${esc(l.descricao)||'—'}${parc}</td><td>${esc(ctaNome(l.conta_id))}</td><td>${esc(meioNome(l.meio_id))}</td><td class="money ${cls}">${sig} R$ ${fmt.format(Math.abs(l.valor))}</td>`+
-        `<td class="acts"><button class="actbtn" data-dact="edit" data-id="${l.id}" title="Editar">✎</button> <button class="actbtn" data-dact="dup" data-id="${l.id}" title="Duplicar">⧉</button> <button class="actbtn" data-dact="rep" data-id="${l.id}" title="Replicar para meses seguintes">⤵</button> <button class="actbtn del" data-dact="del" data-id="${l.id}" title="Excluir">✕</button></td></tr>`; });
+        `<td class="acts"><button class="actbtn" data-dact="edit" data-id="${l.id}" title="Editar">✎</button> <button class="actbtn" data-dact="dup" data-id="${l.id}" title="Duplicar">⧉</button> <button class="actbtn" data-dact="rep" data-id="${l.id}" title="Replicar para meses seguintes">⤵</button> <button class="actbtn del" data-dact="del" data-id="${l.id}" title="Excluir"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td></tr>`; });
     body+=`</tbody><tfoot><tr class="tot"><td colspan="5" style="text-align:right">Soma</td><td class="money ${somaCls}">${somaSig} R$ ${fmt.format(Math.abs(soma))}</td><td></td></tr></tfoot></table></div>`;
   }
   const pre = scope==='conta'?{conta_id:id,data_pagamento:(alvo?(alvo.y+'-'+String(alvo.m+1).padStart(2,'0')+'-05'):hoje())}:{data_pagamento:hoje()};
@@ -2523,8 +2524,8 @@ function renderCad(){
     data.slice().sort((a,b)=>((a.empresa_id?1:0)-(b.empresa_id?1:0))||String(a.nome).localeCompare(String(b.nome))).map(u=>{ const pend=!u.empresa_id||!u.ativo; return `<tr${pend?' style="background:rgba(245,158,11,.08)"':''}><td>${esc(u.nome)}${pend?' <span class="tag orc">pendente</span>':''}</td><td>${esc(u.email)||'—'}</td><td>${u.empresa_id?esc(empresaNome(u.empresa_id)):'<span class="muted">— sem empresa —</span>'}</td><td><span class="tag proj">${esc(u.tipo)}</span></td><td>${u.ativo?'Sim':'Não'}</td>${actsUser(u.id)}</tr>`; }).join(''); }
   h+='</tbody>'; $('#cadTbl').innerHTML=data.length?h:'<tbody><tr><td><div class="empty">Nenhum registro. Clique em “＋ Novo”.</div></td></tr></tbody>';
 }
-function acts(id){return `<td class="acts"><button class="actbtn" data-act="edit" data-id="${id}" title="Editar">✎</button> <button class="actbtn del" data-act="del" data-id="${id}" title="Excluir">✕</button></td>`;}
-function actsUser(id){return `<td class="acts" style="white-space:nowrap"><button class="actbtn" data-act="resetpwd" data-id="${id}" title="Gerar nova senha (aleatória)">🔑</button> <button class="actbtn" data-act="edit" data-id="${id}" title="Editar">✎</button> <button class="actbtn del" data-act="del" data-id="${id}" title="Excluir usuário">✕</button></td>`;}
+function acts(id){return `<td class="acts"><button class="actbtn" data-act="edit" data-id="${id}" title="Editar">✎</button> <button class="actbtn del" data-act="del" data-id="${id}" title="Excluir"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td>`;}
+function actsUser(id){return `<td class="acts" style="white-space:nowrap"><button class="actbtn" data-act="resetpwd" data-id="${id}" title="Gerar nova senha (aleatória)">🔑</button> <button class="actbtn" data-act="edit" data-id="${id}" title="Editar">✎</button> <button class="actbtn del" data-act="del" data-id="${id}" title="Excluir usuário"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td>`;}
 function cadContasFiltradas(){ const f=CAD_CFILTRO; const q=(f.nome||'').toLowerCase();
   return (G.contas||[]).filter(c=>{ if(f.nat && ctaNat(c.id)!==f.nat)return false; if(f.grupo && String(c.grupo_id)!==f.grupo)return false; if(q && !String(c.nome||'').toLowerCase().includes(q))return false; return true; }); }
 function cadContasTableHtml(){ const natBadge=n=>`<span class="badge ${n==='Receita'?'rec':'desp'}">${n||'Despesa'}</span>`;
@@ -3114,7 +3115,7 @@ function impAlvoOpts(sel,soContas){ return G.grupos.slice().sort((a,b)=>(a.ordem
 /* ---- premissas: lista (liga/desliga/remove) + formulário ---- */
 function impRenderPremissas(){
   const box=$('#impLista'); if(!box) return;
-  box.innerHTML=IMP.prem.length?IMP.prem.map(p=>`<div class="imp-prem ${p.ativo?'':'off'}"><label><input type="checkbox" data-impon="${p.id}" ${p.ativo?'checked':''}> <span>${esc(impDesc(p))}</span></label><button class="iconbtn" data-impdel="${p.id}" title="Remover premissa">✕</button></div>`).join('')
+  box.innerHTML=IMP.prem.length?IMP.prem.map(p=>`<div class="imp-prem ${p.ativo?'':'off'}"><label><input type="checkbox" data-impon="${p.id}" ${p.ativo?'checked':''}> <span>${esc(impDesc(p))}</span></label><button class="iconbtn" data-impdel="${p.id}" title="Remover premissa"><svg class="ico-lixo" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div>`).join('')
     :'<div class="muted small" style="margin-bottom:8px">Nenhuma premissa. Monte o cenário abaixo — por exemplo, “se a receita X cair 20% de jan a jun”.</div>';
   const f=$('#impForm'); if(!f||f.dataset.tipo===IMP.tipoForm) return;
   f.dataset.tipo=IMP.tipoForm; const t=IMP.tipoForm, ini=impIni(), fimDef=ini+IMP.n-1;
