@@ -628,7 +628,13 @@ function cfgErp(){ let cur=''; try{cur=localStorage.getItem('fcah-erp-url')||'ht
   if(v!=null){ try{localStorage.setItem('fcah-erp-url',v.trim().replace(/\/$/,''));}catch(_){ } toast('URL do ERP salva ✓'); } }
 $$('.modswitch button[data-mod]').forEach(b=>b.onclick=()=>{ if(b.dataset.mod==='mat') abrirErp('/',null); else { $$('#sidebar .nav-group').forEach(x=>x.classList.remove('aberto')); switchView(viewInicial()); if(SB) loadLanc().then(()=>renderAll()).catch(()=>{}); } });
 // o ERP (iframe) avisa quando mexe no fluxo do FCAH (lançar/tirar/converter) → recarrega na hora
-window.addEventListener('message', ev=>{ if(ev.data && ev.data.sgerp==='fcah-changed' && SB) loadLanc().then(()=>renderAll()).catch(()=>{}); });
+window.addEventListener('message', ev=>{ if(ev.data && ev.data.sgerp==='fcah-changed' && SB) loadLanc().then(()=>renderAll()).catch(()=>{});
+  // o ERP pergunta qual empresa está em uso aqui (ao abrir) → responde para ele acompanhar o seletor do topo
+  if(ev.data && ev.data.sgerp==='pede-empresa') enviarEmpresaErp(); });
+// a empresa do seletor do topo vale também para o Materiais (ERP no iframe)
+function enviarEmpresaErp(){ const f=$('#erpFrame'); if(!f||!f.contentWindow||!f.getAttribute('src'))return; const emp=authEmp(); if(!emp)return;
+  let o='*'; try{ const b=erpBase(); o=b.startsWith('http')?new URL(b).origin:location.origin; }catch(_){ }
+  f.contentWindow.postMessage({sgerp:'empresa',fcah_empresa_id:emp,nome:(typeof empresaNome==='function'?empresaNome(emp):'')},o); }
 $('#sidebar').addEventListener('click',e=>{
   const top=e.target.closest('.nav-topico');
   if(top){ if(top.dataset.erp){ e.preventDefault(); abrirErp(top.dataset.erp,top); $('#sidebar').classList.remove('open'); return; } const g=top.closest('.nav-group'); const open=g.classList.contains('aberto'); $$('#sidebar .nav-group').forEach(x=>x.classList.remove('aberto')); if(!open)g.classList.add('aberto'); return; }
@@ -1243,7 +1249,7 @@ function buildEmpSwitch(){ const sel=$('#empSwitch'); if(!sel)return;
   const isSuper=AUTH_PROFILE&&AUTH_PROFILE.tipo==='superadmin'; sel.hidden=!isSuper; if(!isSuper)return;
   const emps=(G.empresas||[]).slice().sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
   sel.innerHTML=emps.map(e=>`<option value="${e.id}" ${e.id==authEmp()?'selected':''}>🏢 ${esc(e.nome)}</option>`).join('');
-  sel.onchange=async()=>{ VIEW_EMP=+sel.value||null;
+  sel.onchange=async()=>{ VIEW_EMP=+sel.value||null; enviarEmpresaErp();
     await loadGestao(); fillGestaoSelects(); renderGestao();
     await loadSim(); renderSim(); if(typeof renderSimLan==='function')renderSimLan();
     buildEmpSwitch(); toast('Empresa em visualização: '+empresaNome(VIEW_EMP)); };
